@@ -1,0 +1,648 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Shadow Monarch: Arise - Elite & Boss Update</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+            font-family: 'Segoe UI', Roboto, sans-serif;
+        }
+
+        body {
+            background-color: #030305;
+            color: #e1e1e6;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            width: 100vw;
+        }
+
+        #gameContainer {
+            position: relative;
+            width: 100%;
+            max-width: 1000px;
+            height: 100%;
+            max-height: 500px;
+            border: 2px solid #111122;
+            border-radius: 12px;
+            box-shadow: 0 0 50px rgba(148, 51, 255, 0.25);
+            background: #06060a;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        .hud {
+            position: absolute;
+            top: 15px;
+            left: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        .level-badge {
+            background: linear-gradient(135deg, #1f1fff, #9433ff);
+            padding: 5px 12px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: bold;
+            letter-spacing: 1px;
+            box-shadow: 0 0 15px rgba(148, 51, 255, 0.4);
+            border: 1px solid #b84dff;
+            width: fit-content;
+        }
+
+        .bar-container {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 10px;
+            font-weight: bold;
+            background: rgba(6, 6, 10, 0.85);
+            padding: 4px 8px;
+            border-radius: 5px;
+            border: 1px solid #1f1f33;
+        }
+
+        .bar-label { width: 30px; color: #a5a5b4; }
+
+        .bar-bg {
+            width: 180px;
+            height: 9px;
+            background: #11111a;
+            border-radius: 3px;
+            overflow: hidden;
+            border: 1px solid #222235;
+        }
+
+        .bar-fill { height: 100%; width: 100%; transition: width 0.1s ease; }
+        #hpFill { background: linear-gradient(to right, #ff2a2a, #ff6b6b); box-shadow: 0 0 10px rgba(255,42,42,0.6); }
+        #mpFill { background: linear-gradient(to right, #00bfff, #0055ff); box-shadow: 0 0 10px rgba(0,191,255,0.6); }
+
+        .shadow-count {
+            font-size: 11px; 
+            color: #b84dff; 
+            font-weight: bold;
+            text-shadow: 0 0 8px rgba(184,77,255,0.5);
+            background: rgba(20, 10, 35, 0.5);
+            padding: 4px 8px;
+            border-radius: 4px;
+            width: fit-content;
+            border: 1px solid rgba(184,77,255,0.2);
+        }
+
+        /* BOSS HP BAR OVERLAY ATAS TENGAH */
+        #bossHud {
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 350px;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+            z-index: 10;
+        }
+        #bossName { font-size: 12px; font-weight: bold; color: #ff3333; text-shadow: 0 0 8px #ff0000; letter-spacing: 1px; }
+        .boss-bar-bg { width: 100%; height: 12px; background: #110505; border: 1px solid #ff3333; border-radius: 4px; overflow: hidden; box-shadow: 0 0 15px rgba(255,0,0,0.3); }
+        #bossHpFill { height: 100%; width: 100%; background: linear-gradient(to right, #800000, #ff0000, #ff6666); }
+
+        .mobile-controls {
+            position: absolute;
+            bottom: 25px;
+            left: 0;
+            right: 0;
+            display: none;
+            justify-content: space-between;
+            padding: 0 40px;
+            z-index: 15;
+        }
+
+        .d-pad, .action-buttons { display: flex; gap: 15px; }
+
+        .v-btn {
+            width: 60px;
+            height: 60px;
+            background: rgba(10, 10, 18, 0.75);
+            border: 2px solid #333352;
+            color: #ffffff;
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 18px;
+            font-weight: bold;
+        }
+
+        .v-btn:active {
+            background: rgba(148, 51, 255, 0.4);
+            border-color: #00f0ff;
+            box-shadow: 0 0 15px #9433ff;
+        }
+
+        #btnArise { background: rgba(148, 51, 255, 0.25); border-color: #9433ff; color: #e4c5ff; font-size: 10px; }
+        .active-flash { animation: flashNeon 0.8s infinite alternate; }
+
+        @keyframes flashNeon {
+            0% { box-shadow: 0 0 5px #9433ff; border-color: #9433ff; }
+            100% { box-shadow: 0 0 25px #00f0ff; border-color: #00f0ff; }
+        }
+
+        @media (pointer: coarse) { .mobile-controls { display: flex; } }
+    </style>
+</head>
+<body>
+
+    <div id="gameContainer">
+        <div class="hud">
+            <div class="level-badge">LV. <span id="txtLevel">1</span> SHADOW MONARCH</div>
+            <div class="bar-container">
+                <span class="bar-label">HP</span>
+                <div class="bar-bg"><div id="hpFill" class="bar-fill"></div></div>
+            </div>
+            <div class="bar-container">
+                <span class="bar-label">MP</span>
+                <div class="bar-bg"><div id="mpFill" class="bar-fill"></div></div>
+            </div>
+            <div class="shadow-count">
+                SHADOW ARMY: <span id="txtShadows">0</span> / <span id="txtMaxShadows">7</span>
+            </div>
+        </div>
+
+        <div id="bossHud">
+            <div id="bossName">BOSS DEFILED ORC CHIEFTAIN</div>
+            <div class="boss-bar-bg"><div id="bossHpFill"></div></div>
+        </div>
+
+        <canvas id="gameCanvas" width="1000" height="500"></canvas>
+
+        <div class="mobile-controls">
+            <div class="d-pad">
+                <div class="v-btn" id="btnLeft">←</div>
+                <div class="v-btn" id="btnRight">→</div>
+            </div>
+            <div class="action-buttons">
+                <div class="v-btn" id="btnArise">ARISE</div>
+                <div class="v-btn" id="btnAttack">ATK</div>
+                <div class="v-btn" id="btnJump">↑</div>
+            </div>
+        </div>
+    </div>
+
+<script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    const keys = {};
+    let player, monsters, shadows, particles, items;
+    let spawnTimer = 0;
+    let globalTime = 0;
+    let activeBoss = null;
+
+    const MONSTER_TYPES = {
+        GOBLIN: { type: 'goblin', width: 26, height: 44, speed: 2.3, hp: 30, color: '#3d633d', weapon: 'dagger', weaponColor: '#7a7a7a', isElite: false, isBoss: false },
+        ORC: { type: 'orc', width: 40, height: 62, speed: 1.5, hp: 60, color: '#8a4f3e', weapon: 'axe', weaponColor: '#b5b5b5', isElite: false, isBoss: false },
+        GOLEM: { type: 'golem', width: 55, height: 80, speed: 0.8, hp: 130, color: '#424952', weapon: 'fist', weaponColor: '#ff5500', isElite: false, isBoss: false }
+    };
+
+    function initGame() {
+        player = {
+            x: 200, y: 350, width: 32, height: 70, vx: 0, vy: 0,
+            speed: 6, gravity: 0.6, jumpForce: -13.5, isGrounded: false, direction: 1,
+            level: 1, exp: 0, hp: 100, maxHp: 100, mp: 100, maxMp: 100,
+            isAttacking: false, attackRange: 80, attackTimer: 0, animFrame: 0,
+            
+            getMaxShadows() { return 5 + (this.level * 2); },
+            
+            update() {
+                this.animFrame += 0.15;
+                if (keys['ArrowRight'] || keys['KeyD'] || mobileInputs.right) { this.vx = this.speed; this.direction = 1; }
+                else if (keys['ArrowLeft'] || keys['KeyA'] || mobileInputs.left) { this.vx = -this.speed; this.direction = -1; }
+                else { this.vx = 0; }
+
+                if ((keys['Space'] || mobileInputs.jump) && this.isGrounded) { this.vy = this.jumpForce; this.isGrounded = false; }
+                this.vy += this.gravity; this.x += this.vx; this.y += this.vy;
+
+                const groundY = canvas.height - this.height - 50;
+                if (this.y >= groundY) { this.y = groundY; this.vy = 0; this.isGrounded = true; }
+                if (this.x < 0) this.x = 0; if (this.x > canvas.width - this.width) this.x = canvas.width - this.width;
+
+                if (this.isAttacking) {
+                    this.attackTimer++;
+                    if (this.attackTimer > 12) { this.isAttacking = false; this.attackTimer = 0; }
+                }
+                if (globalTime % 25 === 0 && this.mp < this.maxMp) this.mp = Math.min(this.maxMp, this.mp + 3);
+
+                // Aura Pasif
+                if (Math.random() > 0.4) {
+                    particles.push({
+                        x: this.x + Math.random() * this.width, y: this.y + this.height - Math.random() * 20,
+                        vx: (Math.random() - 0.5) * 0.8, vy: -Math.random() * 2 - 0.5,
+                        color: Math.random() > 0.4 ? '#9433ff' : '#00bfff', size: Math.random() * 3 + 1, alpha: 0.8
+                    });
+                }
+
+                document.getElementById('hpFill').style.width = `${(this.hp / this.maxHp) * 100}%`;
+                document.getElementById('mpFill').style.width = `${(this.mp / this.maxMp) * 100}%`;
+                document.getElementById('txtLevel').innerText = this.level;
+                document.getElementById('txtShadows').innerText = shadows.length;
+                document.getElementById('txtMaxShadows').innerText = this.getMaxShadows();
+            },
+
+            draw() {
+                ctx.save();
+                let walkCycle = this.isGrounded && this.vx !== 0 ? Math.sin(this.animFrame) * 8 : 0;
+                let bobbing = this.isGrounded && this.vx !== 0 ? Math.abs(Math.cos(this.animFrame)) * 4 : 0;
+                ctx.translate(this.x + this.width/2, this.y + this.height/2 + bobbing);
+                if (this.direction === -1) ctx.scale(-1, 1);
+                ctx.translate(-this.width/2, -this.height/2);
+
+                ctx.shadowBlur = 25; ctx.shadowColor = '#9433ff';
+
+                // Jubah Evolusi
+                let cloakLength = this.height + (this.level >= 5 ? 18 : 4);
+                let cloakColor = this.level >= 5 ? '#230042' : '#090312';
+                let cloakGrad = ctx.createLinearGradient(0, 15, 0, cloakLength);
+                cloakGrad.addColorStop(0, cloakColor); cloakGrad.addColorStop(1, 'transparent');
+                ctx.fillStyle = cloakGrad; ctx.beginPath(); ctx.moveTo(5, 15); ctx.lineTo(-15, cloakLength); ctx.lineTo(this.width/2, this.height - 10); ctx.closePath(); ctx.fill();
+
+                // Tubuh & Kepala
+                ctx.fillStyle = '#05050a'; ctx.fillRect(4, this.height - 20 + walkCycle, 8, 20); ctx.fillRect(this.width - 12, this.height - 20 - walkCycle, 8, 20); ctx.fillRect(0, 12, this.width, 42);
+                ctx.fillStyle = '#f6d3b5'; ctx.fillRect(6, -2, 18, 15);
+                ctx.fillStyle = '#05050a'; ctx.beginPath(); ctx.moveTo(4, -4); ctx.lineTo(26, -4); ctx.lineTo(22, 10); ctx.closePath(); ctx.fill();
+                ctx.fillStyle = '#00f0ff'; ctx.shadowColor = '#00f0ff'; ctx.shadowBlur = 15; ctx.fillRect(16, 3, 7, 3);
+
+                // Senjata Kamish Dagger
+                ctx.save(); ctx.translate(this.width - 6, 26);
+                if (this.isAttacking) ctx.rotate(-0.5 + Math.sin(this.attackTimer * 0.4) * 1.5);
+                ctx.fillStyle = '#0a0a16'; ctx.fillRect(-3, 0, 6, 15);
+                let daggerLen = this.level >= 5 ? 32 : 20;
+                let weaponGrad = ctx.createLinearGradient(0, 15, 0, 15 + daggerLen);
+                weaponGrad.addColorStop(0, '#ffffff'); weaponGrad.addColorStop(1, this.level >= 5 ? '#00f0ff' : '#6a0dad');
+                ctx.fillStyle = weaponGrad; ctx.beginPath(); ctx.moveTo(-3, 15); ctx.lineTo(0, 15 + daggerLen); ctx.lineTo(3, 15); ctx.closePath(); ctx.fill();
+                ctx.restore(); ctx.restore();
+
+                // Tebasan Efek
+                if (this.isAttacking) {
+                    ctx.save();
+                    let slashGrad = ctx.createRadialGradient(this.x + this.width/2, this.y + this.height/2, 10, this.x + this.width/2, this.y + this.height/2, this.attackRange);
+                    slashGrad.addColorStop(0, 'rgba(0, 240, 255, 0.8)'); slashGrad.addColorStop(1, 'transparent');
+                    ctx.strokeStyle = slashGrad; ctx.lineWidth = 6 + player.level; ctx.shadowBlur = 20; ctx.shadowColor = '#00f0ff';
+                    ctx.beginPath();
+                    if (this.direction === 1) ctx.arc(this.x + this.width/2, this.y + this.height/2, this.attackRange - 5, -0.6, 0.6);
+                    else ctx.arc(this.x + this.width/2, this.y + this.height/2, this.attackRange - 5, Math.PI - 0.6, Math.PI + 0.6);
+                    ctx.stroke(); ctx.restore();
+                }
+            }
+        };
+
+        monsters = []; shadows = []; particles = []; items = []; activeBoss = null;
+        document.getElementById('bossHud').style.display = 'none';
+    }
+
+    // MEMICU SPAWN BOSS MEDAN TEMPUR
+    function spawnBoss(level) {
+        let name = "ORC CHIEFTAIN [BOSS]";
+        let color = "#4a1515";
+        let w = 85, h = 115;
+        let hp = 400 + level * 150;
+
+        if (level === 2) {
+            name = "CRYSTAL GOLEM TITAN [BOSS]";
+            color = "#15324a"; w = 110; h = 140;
+        } else if (level >= 3) {
+            name = "BARUKA THE DEMON KING [BOSS]";
+            color = "#2a0845"; w = 95; h = 130;
+        }
+
+        let boss = new Monster();
+        boss.type = level === 2 ? 'golem' : 'orc';
+        boss.width = w; boss.height = h;
+        boss.x = canvas.width + 50; boss.y = canvas.height - h - 50;
+        boss.hp = hp; boss.maxHp = hp; boss.color = color;
+        boss.speed = 1.0; boss.isBoss = true;
+        boss.bossName = name;
+        boss.weapon = 'axe'; boss.weaponColor = '#ff0055';
+
+        monsters.push(boss);
+        activeBoss = boss;
+        
+        let bhud = document.getElementById('bossHud');
+        bhud.style.display = 'flex';
+        document.getElementById('bossName').innerText = name;
+        document.getElementById('bossHpFill').style.width = '100%';
+    }
+
+    // MONSTER GENERATOR CLASS WITH ELITE & BOSS COMPATIBILITY
+    class Monster {
+        constructor() {
+            let roll = Math.random();
+            let template = MONSTER_TYPES.GOBLIN;
+            if (roll > 0.45 && roll <= 0.85) template = MONSTER_TYPES.ORC;
+            else if (roll > 0.85) template = MONSTER_TYPES.GOLEM;
+
+            this.type = template.type;
+            this.width = template.width;
+            this.height = template.height;
+            this.speed = template.speed;
+            this.color = template.color;
+            this.weapon = template.weapon;
+            this.weaponColor = template.weaponColor;
+            
+            this.isElite = !activeBoss && Math.random() > 0.78; // 22% Peluang Elite jika boss tidak ada
+            this.isBoss = false;
+            
+            this.x = Math.random() > 0.5 ? canvas.width + 40 : -70;
+            this.y = canvas.height - this.height - 50;
+            this.hp = template.hp + (player.level * 10);
+            
+            if (this.isElite) {
+                this.width *= 1.4; this.height *= 1.4;
+                this.hp *= 2.5; this.speed *= 0.9;
+                this.y = canvas.height - this.height - 50;
+                this.weapon = 'axe'; this.weaponColor = '#ff3333';
+            }
+            this.maxHp = this.hp;
+            this.isDead = false; this.deathTime = 0; this.canArise = false;
+        }
+
+        update() {
+            if (!this.isDead) {
+                let targetX = player.x;
+                if (shadows.length > 0) {
+                    let closestShadow = shadows[0]; let minDist = Math.abs(this.x - closestShadow.x);
+                    shadows.forEach(s => { let d = Math.abs(this.x - s.x); if (d < minDist) { minDist = d; closestShadow = s; } });
+                    if (minDist < 280) targetX = closestShadow.x;
+                }
+
+                if (this.x < targetX) this.x += this.speed; else this.x -= this.speed;
+
+                // Hitung Damage Serangan ke Target terdekat
+                if (Math.abs(this.x - player.x) < this.width/2 + 20 && Math.abs(this.y - player.y) < 60 && globalTime % 30 === 0) {
+                    let baseDmg = this.isBoss ? 20 : this.isElite ? 14 : 6;
+                    player.hp = Math.max(0, player.hp - baseDmg);
+                }
+
+                // Efek Aura Merah Menyala bagi Monster Elite
+                if (this.isElite && Math.random() > 0.5) {
+                    particles.push({ x: this.x + Math.random()*this.width, y: this.y + Math.random()*this.height, vx: 0, vy: -1, color: '#ff0033', size: 3, alpha: 0.8 });
+                }
+
+                if (this.isBoss) {
+                    document.getElementById('bossHpFill').style.width = `${Math.max(0, (this.hp / this.maxHp) * 100)}%`;
+                }
+            } else {
+                this.deathTime++;
+                if (this.deathTime < 180) this.canArise = true; else this.canArise = false;
+            }
+        }
+
+        draw() {
+            ctx.save();
+            let flip = (this.x < player.x) ? 1 : -1;
+            if (!this.isDead) {
+                if(this.isElite) { ctx.shadowBlur = 15; ctx.shadowColor = '#ff0000'; }
+                if(this.isBoss) { ctx.shadowBlur = 25; ctx.shadowColor = '#ff0055'; }
+
+                drawRoundRect(this.x, this.y, this.width, this.height, 6, this.color);
+
+                // Tekstur Senjata Keren
+                ctx.save(); ctx.translate(this.x + this.width/2, this.y + this.height/2); ctx.scale(flip, 1);
+                ctx.fillStyle = this.weaponColor;
+                if (this.weapon === 'axe') {
+                    ctx.fillRect(this.width/2, -15, 5, this.height/2);
+                    ctx.fillRect(this.width/2 + 3, -22, 16, 16);
+                } else if(this.weapon === 'dagger') {
+                    ctx.fillRect(this.width/2, 0, 14, 5);
+                }
+                ctx.restore();
+
+                // Bar HP Mengambang (Hanya Non-Boss)
+                if (!this.isBoss) {
+                    ctx.fillStyle = '#0b0b10'; ctx.fillRect(this.x, this.y - 10, this.width, 5);
+                    ctx.fillStyle = this.isElite ? '#ffaa00' : '#ff2a2a'; ctx.fillRect(this.x, this.y - 10, (this.hp / this.maxHp) * this.width, 5);
+                }
+            } else if (this.canArise) {
+                ctx.globalAlpha = 0.4;
+                drawRoundRect(this.x, this.y + this.height - 20, this.width, 20, 4, '#1b0a2e');
+            }
+            ctx.restore();
+        }
+    }
+
+    // RENDER LEGION BAYANGAN (BISA BERBENTUK ELITE ATAU BOSS RAKSASA)
+    function drawShadowSoldier(s) {
+        ctx.save();
+        let flip = s.direction;
+        ctx.shadowBlur = s.isBoss ? 30 : s.isElite ? 22 : 15; 
+        ctx.shadowColor = s.isBoss ? '#ff00ff' : '#9433ff';
+
+        // Tubuh Bayangan Void Karbon Black
+        drawRoundRect(s.x, s.y, s.width, s.height, 6, '#010103');
+        ctx.strokeStyle = s.isBoss ? '#00ffff' : '#b84dff'; ctx.lineWidth = s.isBoss ? 3 : 2;
+        ctx.strokeRect(s.x, s.y, s.width, s.height);
+
+        // Aksesoris Core Energi Listrik Internal
+        ctx.strokeStyle = '#9433ff'; ctx.lineWidth = 2; ctx.beginPath();
+        ctx.moveTo(s.x + s.width/2 + Math.sin(globalTime*0.2)*4, s.y + 5); ctx.lineTo(s.x + s.width/2 - Math.sin(globalTime*0.2)*4, s.y + s.height - 5);
+        ctx.stroke();
+
+        // Senjata Bayangan Raksasa
+        ctx.save(); ctx.translate(s.x + s.width/2, s.y + s.height/2); ctx.scale(flip, 1);
+        ctx.fillStyle = '#e4c5ff'; ctx.shadowBlur = 10; ctx.shadowColor = '#00ffff';
+        if (s.weapon === 'axe') {
+            ctx.fillRect(s.width/2, -15, 4, s.height/2); ctx.fillRect(s.width/2 + 2, -22, 18, 18);
+        } else { ctx.fillRect(s.width/2, 0, 15, 4); }
+        ctx.restore();
+
+        // Mata Es Glow Pengikut Monarch
+        ctx.fillStyle = '#00f0ff'; ctx.shadowColor = '#00f0ff'; ctx.shadowBlur = 12;
+        let eyeX = flip === 1 ? s.width - 12 : 5;
+        ctx.fillRect(s.x + eyeX, s.y + 12, s.isBoss ? 12 : 7, 4);
+
+        // HP bar abdi sekutu
+        ctx.shadowBlur = 0; ctx.fillStyle = '#09090f'; ctx.fillRect(s.x, s.y - 12, s.width, 4);
+        ctx.fillStyle = '#9433ff'; ctx.fillRect(s.x, s.y - 12, (s.hp / s.maxHp) * s.width, 4);
+        ctx.restore();
+    }
+
+    // SINKRONISASI MEKANIK EKSTRAKSI ARISE [MENDUKUNG BOSS & ELITE SHADOW]
+    function ariseMechanic() {
+        for (let i = monsters.length - 1; i >= 0; i--) {
+            let m = monsters[i];
+            if (m.isDead && m.canArise && Math.abs(player.x - m.x) < 110) {
+                if (shadows.length >= player.getMaxShadows()) return;
+                
+                let cost = m.isBoss ? 65 : 30; // Boss butuh konsumsi energi mana lebih besar
+                if (player.mp < cost) return;
+
+                player.mp -= cost;
+                
+                // Masukkan data struktur jasad ke array pasukan abdi
+                shadows.push({
+                    x: m.x, y: m.y, width: m.width, height: m.height,
+                    type: m.type, weapon: m.weapon, isElite: m.isElite, isBoss: m.isBoss,
+                    speed: m.speed * 1.25, hp: m.maxHp * 1.5, maxHp: m.maxHp * 1.5,
+                    direction: 1
+                });
+
+                // Ledakan Semburan Api Ungu Pekat
+                for (let p = 0; p < (m.isBoss ? 60 : 30); p++) {
+                    particles.push({
+                        x: m.x + m.width/2 + (Math.random() - 0.5) * m.width, y: m.y + m.height,
+                        vx: (Math.random() - 0.5) * 4, vy: -Math.random() * 6 - 2,
+                        color: Math.random() > 0.4 ? '#9433ff' : '#00ffff', size: Math.random() * 5 + 2, alpha: 1
+                    });
+                }
+
+                if (m.isBoss) { activeBoss = null; document.getElementById('bossHud').style.display = 'none'; }
+                monsters.splice(i, 1);
+                
+                // Penambahan EXP tinggi pasca taklukan rintangan besar
+                player.exp += m.isBoss ? 100 : m.isElite ? 45 : 20;
+                if (player.exp >= player.level * 60) {
+                    player.level++; player.exp = 0;
+                    player.maxHp += 25; player.maxMp += 15;
+                    player.hp = player.maxHp; player.mp = player.maxMp;
+                    // Trigger Boss baru setiap naik level
+                    setTimeout(() => spawnBoss(player.level), 1500);
+                }
+                return;
+            }
+        }
+    }
+
+    function updateShadowSoldiers() {
+        shadows.forEach((s, idx) => {
+            let target = null; let minDist = 400;
+            monsters.forEach(m => { if (!m.isDead) { let d = Math.abs(s.x - m.x); if (d < minDist) { minDist = d; target = m; } } });
+
+            if (target) {
+                s.direction = s.x < target.x ? 1 : -1;
+                if (s.x < target.x) s.x += s.speed; else s.x -= s.speed;
+
+                if (minDist < s.width/2 + target.width/2 + 15 && globalTime % 30 === 0) {
+                    let factor = s.isBoss ? 30 : s.isElite ? 18 : 8;
+                    target.hp -= factor + (player.level * 2);
+                    if (target.hp <= 0) { mKilled(target); }
+                }
+            } else {
+                let barisX = player.x - (player.direction * (idx + 1) * 45);
+                s.direction = player.direction;
+                if (Math.abs(s.x - barisX) > 20) { if (s.x < barisX) s.x += s.speed; else s.x -= s.speed; }
+            }
+        });
+    }
+
+    function mKilled(m) {
+        m.isDead = true;
+        if (m.isBoss) { document.getElementById('bossHpFill').style.width = '0%'; }
+        // Drop ramuan potion
+        if (Math.random() > 0.4 || m.isElite || m.isBoss) {
+            let isHp = Math.random() > 0.45;
+            items.push({ x: m.x + m.width/2, y: canvas.height - 75, width: 14, height: 18, type: isHp ? 'HP' : 'MP', color: isHp ? '#ff2a2a' : '#00bfff' });
+        }
+    }
+
+    function performAttack() {
+        if (player.isAttacking) return;
+        player.isAttacking = true;
+
+        monsters.forEach(m => {
+            if (!m.isDead) {
+                let memenuhiRerataY = Math.abs(player.y - m.y) < 80;
+                let memenuhiJarakX = player.direction === 1 
+                    ? (m.x > player.x && m.x < player.x + player.width + player.attackRange)
+                    : (m.x + m.width < player.x + player.width && m.x + m.width > player.x - player.attackRange);
+
+                if (memenuhiRerataY && memenuhiJarakX) {
+                    m.hp -= 16 + (player.level * 5);
+                    for(let k=0; k<5; k++) { particles.push({ x: m.x + m.width/2, y: m.y + m.height/2, vx: player.direction * (Math.random() * 3 + 1), vy: (Math.random() - 0.5) * 3, color: m.color, size: 3, alpha: 1 }); }
+                    if (m.hp <= 0) { mKilled(m); }
+                }
+            }
+        });
+    }
+
+    function updateAndDrawPotions() {
+        for (let i = items.length - 1; i >= 0; i--) {
+            let it = items[i];
+            drawRoundRect(it.x, it.y, it.width, it.height, 3, it.color);
+            if (Math.abs(player.x + player.width/2 - it.x) < 30 && Math.abs(player.y + player.height/2 - it.y) < 55) {
+                if (it.type === 'HP') player.hp = Math.min(player.maxHp, player.hp + 35);
+                else player.mp = Math.min(player.maxMp, player.mp + 45);
+                items.splice(i, 1);
+            }
+        }
+    }
+
+    function drawRoundRect(x, y, w, h, r, color) { ctx.fillStyle = color; ctx.beginPath(); ctx.roundRect(x, y, w, h, r); ctx.fill(); }
+
+    function animate() {
+        globalTime++;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = '#040407'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+        drawRoundRect(0, canvas.height - 50, canvas.width, 50, 0, '#0c0c12');
+        ctx.fillStyle = '#171722'; ctx.fillRect(0, canvas.height - 50, canvas.width, 3);
+
+        // Spawn Monitor normal/elite jika boss tidak aktif
+        if(!activeBoss) {
+            spawnTimer++;
+            if (spawnTimer > 100 && monsters.length < 4) { monsters.push(new Monster()); spawnTimer = 0; }
+        }
+
+        let buttonAriseElement = document.getElementById('btnArise');
+        let canAriseNearby = monsters.some(m => m.isDead && m.canArise && Math.abs(player.x - m.x) < 110);
+        if (canAriseNearby && shadows.length < player.getMaxShadows()) buttonAriseElement.classList.add('active-flash');
+        else buttonAriseElement.classList.remove('active-flash');
+
+        player.update(); player.draw();
+        for (let i = monsters.length - 1; i >= 0; i--) { monsters[i].update(); monsters[i].draw(); if (monsters[i].isDead && !monsters[i].canArise && monsters[i].deathTime >= 180) monsters.splice(i, 1); }
+        updateShadowSoldiers(); shadows.forEach(s => drawShadowSoldier(s)); updateAndDrawPotions();
+
+        for (let i = particles.length - 1; i >= 0; i--) {
+            let p = particles[i]; p.x += p.vx; p.y += p.vy; p.alpha -= 0.016;
+            ctx.save(); ctx.globalAlpha = Math.max(0, p.alpha); drawRoundRect(p.x, p.y, p.size||5, p.size||5, 1, p.color); ctx.restore();
+            if (p.alpha <= 0) particles.splice(i, 1);
+        }
+
+        if (player.hp <= 0) { alert("Monarch Tumbang! Mengulang tantangan gate..."); initGame(); }
+        requestAnimationFrame(animate);
+    }
+
+    // CONTROLS
+    window.addEventListener('keydown', (e) => { keys[e.code] = true; if (e.code === 'KeyE') ariseMechanic(); if (e.code === 'KeyJ') performAttack(); });
+    window.addEventListener('keyup', (e) => keys[e.code] = false);
+
+    const mobileInputs = { left: false, right: false, jump: false };
+    document.getElementById('btnLeft').addEventListener('touchstart', (e) => { e.preventDefault(); mobileInputs.left = true; });
+    document.getElementById('btnLeft').addEventListener('touchend', () => mobileInputs.left = false);
+    document.getElementById('btnRight').addEventListener('touchstart', (e) => { e.preventDefault(); mobileInputs.right = true; });
+    document.getElementById('btnRight').addEventListener('touchend', () => mobileInputs.right = false);
+    document.getElementById('btnJump').addEventListener('touchstart', (e) => { e.preventDefault(); mobileInputs.jump = true; });
+    document.getElementById('btnJump').addEventListener('touchend', () => mobileInputs.jump = false);
+    document.getElementById('btnAttack').addEventListener('touchstart', (e) => { e.preventDefault(); performAttack(); });
+    document.getElementById('btnArise').addEventListener('touchstart', (e) => { e.preventDefault(); ariseMechanic(); });
+
+    initGame();
+    animate();
+    setTimeout(() => spawnBoss(1), 1000); // Mulai game langsung tantang Boss Level 1!
+</script>
+
+</body>
+</html>
